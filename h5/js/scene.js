@@ -18,11 +18,14 @@ const DIRECTION_DELTA = {
 
 export const ZONES = {
     LIVING_ROOM: { name: '客厅', colRange: [25, 40], rowRange: [2, 10] },
-    BEDROOM: { name: '卧室', colRange: [3, 8], rowRange: [11, 18] },
+    BEDROOM: { name: '卧室', colRange: [2, 7], rowRange: [11, 18] },
+    BEDROOM2: { name: '卧室2', colRange: [2, 7], rowRange: [2, 9] },
     KITCHEN: { name: '厨房', colRange: [13, 22], rowRange: [12, 18] },
     HALLWAY: { name: '走廊', colRange: [8, 12], rowRange: [2, 18] },
     BALCONY: { name: '阳台', colRange: [25, 40], rowRange: [12, 18] },
     OFFICE: { name: '办公区', colRange: [30, 40], rowRange: [12, 18] },
+    BATHROOM: { name: '卫生间', colRange: [2, 7], rowRange: [17, 19] },
+    SHOWER_ROOM: { name: '浴室', colRange: [3, 5], rowRange: [17, 19] },
 };
 
 export const FURNITURE = [

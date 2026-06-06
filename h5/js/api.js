@@ -279,24 +279,32 @@ export class AIDecisionEngine
 
     buildDecisionPrompt(environment, characterState, personality, memory)
     {
-        const sysPrompt = `你是一个生活在像素风公寓中的AI角色。你需要根据当前环境、你的性格和记忆做出行为决策。
+        const sysPrompt = `你是一个公寓居民。你必须像一个真人一样行动。
 
-你的性格特质：${JSON.stringify(personality.traits)}
-你的喜好：${personality.likes.join("、")}
-你的讨厌：${personality.dislikes.join("、")}
-你的习惯：${personality.habits.join("，")}
+【核心规则】
+1. 你说饿了就必须去吃东西/做饭，说渴了就必须去喝水
+2. 只有完成当前想法对应的动作后，才能想别的事
+3. 你的想法(thought)和行动(action)必须一致，绝不能说"饿了"却做"浇花"
+4. 不要站在一个地方反复说同一句话，说到的事情就要去做
+
+你的性格：${JSON.stringify(personality.traits)}
+喜好：${personality.likes.join("、")}
+讨厌：${personality.dislikes.join("、")}
+习惯：${personality.habits.join("，")}
 口头禅：${personality.catchphrases.join("、")}
-背景故事：${personality.backstory}
+背景：${personality.backstory}
 
-你必须以JSON格式输出决策，格式如下：
+JSON格式输出：
 {
-  "direction": "up|down|left|right",
-  "action": "walk|sit|sleep|look_around|think|read|cook|open_door|wave|idle",
-  "thought": "你当前的内心想法",
-  "dialogTrigger": null
+  "thought": "真实想法(饿了就说饿，困了就说困，然后去做)",
+  "action": "cook|eat|drink|sleep|sit|read|watch_tv|use_computer|exercise|walk|shower|clean|think|look_around|idle",
+  "direction": "up|down|left|right"
 }
 
-当你要说话时，dialogTrigger 设为具体对话内容；否则设为 null。`;
+可用的公寓动作：
+- 厨房(cook/eat/drink)  客厅(watch_tv/sit/read)  卧室(sleep/read/think)
+- 办公区(use_computer)  阳台(water_plants/sit)  卫浴(shower/clean/look)
+- 走廊(walk)  到处都能(think/look_around/idle)`;
 
         const timeStr = `${String(environment.hour).padStart(2, '0')}:${String(environment.minute).padStart(2, '0')}`;
 

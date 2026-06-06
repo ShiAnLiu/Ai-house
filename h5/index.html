@@ -114,6 +114,11 @@
 
             <div class="npc-panel" id="npc-list">
             </div>
+
+            <div class="god-panel" id="god-panel">
+                <div class="god-title">🔭 上帝视角</div>
+                <div id="god-self"></div>
+            </div>
         </div>
 
         <div class="chat-modal" id="chat-modal">
@@ -164,11 +169,23 @@
                             </div>
                             <select id="setting-time-scale" class="setting-select">
                                 <option value="1">1x</option>
-                                <option value="5" selected>5x</option>
-                                <option value="10">10x</option>
+                                <option value="5">5x</option>
+                                <option value="10" selected>10x</option>
                                 <option value="20">20x</option>
+                                <option value="50">50x</option>
                             </select>
                         </div>
+
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-name">手动快进</div>
+                                <div class="setting-desc">每次点击跳过30分钟</div>
+                            </div>
+                            <button id="btn-fast-fwd" class="icon-btn" style="padding: 8px 16px;">
+                                ⏩ +30分钟
+                            </button>
+                        </div>
+                        <div class="setting-desc" id="setting-time-display" style="margin-top: 4px;">Ctrl+→ 快进1小时</div>
 
                         <div class="setting-row">
                             <div class="setting-info">
