@@ -1,6 +1,6 @@
 import { Renderer, TileManager, createMapData, GRID_COLS, GRID_ROWS, TILE_SIZE } from './renderer.js';
 import { SceneManager, ZONES } from './scene.js';
-import { AIDecisionEngine, DecisionLoop, sendDialogMessage, setApiKey, getApiKeyStatus } from './api.js';
+import { AIDecisionEngine, DecisionLoop, sendDialogMessage, setApiKey, getApiKeyStatus, sanitizeUserInput } from './api.js';
 import { PersonalityManager } from './personality.js';
 import { MemorySystem } from './memory.js';
 import { ActionManager, getDayOfWeek, getTimePeriod } from './actions.js';
@@ -282,10 +282,11 @@ async function sendMessage() {
     const input = document.getElementById('chat-input');
     const msg = input.value.trim(); if (!msg) return;
     addChatMessage('user', msg); input.value = '';
+    const cleanMsg = sanitizeUserInput(msg);
     const pos = { x: gameState.character.x, y: gameState.character.y };
     const nearbyNPC = npcManager.getNPCAt(pos.x, pos.y, 80);
     if (nearbyNPC) {
-        const reply = generatePlayerDialogReply(msg, nearbyNPC);
+        const reply = generatePlayerDialogReply(cleanMsg, nearbyNPC);
         addChatMessage('ai', `${nearbyNPC.name}：${reply.reply}`);
         nearbyNPC.thought = reply.thought;
         nearbyNPC.setAction(reply.action);
@@ -296,12 +297,12 @@ async function sendMessage() {
         const context = { hour: Math.floor(gameState.clock.hour), minute: Math.floor(gameState.clock.minute), x: pos.x, y: pos.y, direction: gameState.character.direction, zone: gameState.character.zone };
         const personality = personalityManager.getPersonality();
         const memory = memorySystem.getShortTermEvents().map(e => e.description);
-        const result = await sendDialogMessage(msg, context, personality, memory);
+        const result = await sendDialogMessage(cleanMsg, context, personality, memory);
         addChatMessage('ai', result.reply);
         gameState.character.thought = result.thought;
         if (result.action) actionManager.startAction(result.action);
     }
-    memorySystem.addDialogTurn('user', msg);
+    memorySystem.addDialogTurn('user', cleanMsg);
 }
 
 function buildEnvironmentProvider() {
