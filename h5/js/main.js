@@ -5,7 +5,8 @@ import { PersonalityManager } from './personality.js';
 import { MemorySystem } from './memory.js';
 import { ActionManager, getDayOfWeek, getTimePeriod } from './actions.js';
 import { NPCManager } from './npc.js';
-import { generateDialogBetweenNPCs, generatePlayerDialogReply, generateNPCThoughtOnInteraction, formatDialogBubble } from './dialogue.js';
+import { generateDialogBetweenNPCs, generatePlayerDialogReply, getNPCEmotionThought, formatDialogBubble } from './dialogue.js';
+import { RelationshipSystem } from './relationship.js';
 
 const gameState = {
     clock: { year: 2024, month: 1, day: 1, hour: 8, minute: 0, timeScale: 5 },
@@ -18,11 +19,12 @@ const gameState = {
     paused: false, lastTimestamp: 0,
     nextDecisionTime: 0, decisionInterval: 700,
     forcedAction: null, isSleeping: false, isWorking: false,
+    navTarget: null,
 };
 
 let renderer, sceneManager, tileManager, decisionEngine, decisionLoop;
 let personalityManager, memorySystem, actionManager;
-let npcManager, mapData, initialized = false;
+let npcManager, relationshipSystem, mapData, initialized = false;
 let miniMapCanvas, miniMapCtx, _lastDiscoverZone = null;
 let activeDialogBubbles = [], dialogBubbleTimer = 0;
 
@@ -44,7 +46,62 @@ function getValidDirections(pos) {
     return all.filter(d => sceneManager.canMove(pos.x, pos.y, d));
 }
 
+function navigateToward(pos, targetWorldX, targetWorldY, actionOnArrive, thoughtPrefix) {
+    const dx = targetWorldX - pos.x, dy = targetWorldY - pos.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    if (dist <= 40) {
+        if (actionOnArrive) actionManager.startAction(actionOnArrive);
+        gameState.navTarget = null;
+        memorySystem.addShortTermEvent({ description: `到达目的地并执行${actionNames[actionOnArrive] || actionOnArrive || '动作'}`, location: gameState.character.zone, importance: 2 });
+        return true;
+    }
+
+    const stepX = dx > 32 ? 32 : dx < -32 ? -32 : (Math.abs(dx) > 0 ? (dx > 0 ? 32 : -32) : 0);
+    const stepY = dy > 32 ? 32 : dy < -32 ? -32 : (Math.abs(dy) > 0 ? (dy > 0 ? 32 : -32) : 0);
+
+    let attemptedDirs = [];
+    if (stepY < 0) attemptedDirs.push('up');
+    if (stepY > 0) attemptedDirs.push('down');
+    if (stepX < 0) attemptedDirs.push('left');
+    if (stepX > 0) attemptedDirs.push('right');
+
+    if (attemptedDirs.length === 0) {
+        attemptedDirs = ['up', 'down', 'left', 'right'];
+    }
+
+    const dir = attemptedDirs.find(d => sceneManager.canMove(pos.x, pos.y, d));
+    if (!dir) {
+        const validDirs = getValidDirections(pos);
+        if (validDirs.length === 0) { gameState.navTarget = null; return false; }
+        const rd = validDirs[Math.floor(Math.random() * validDirs.length)];
+        const delta = { up: [0, -32], down: [0, 32], left: [-32, 0], right: [32, 0] };
+        const d = delta[rd];
+        const target = snapToGridCenter(pos.x + d[0], pos.y + d[1]);
+        gameState.character.targetX = target.x; gameState.character.targetY = target.y;
+        gameState.character.direction = rd;
+        actionManager.startAction('walk', { start: pos, end: { x: target.x, y: target.y } });
+        return true;
+    }
+
+    const delta = { up: [0, -32], down: [0, 32], left: [-32, 0], right: [32, 0] };
+    const d = delta[dir];
+    const target = snapToGridCenter(pos.x + d[0], pos.y + d[1]);
+    gameState.character.targetX = target.x; gameState.character.targetY = target.y;
+    gameState.character.direction = dir;
+    gameState.character.zone = sceneManager.getZone(target.x, target.y);
+    actionManager.startAction('walk', { start: pos, end: { x: target.x, y: target.y } });
+
+    gameState.navTarget = {
+        targetX: targetWorldX, targetY: targetWorldY,
+        action: actionOnArrive, thoughtPrefix: thoughtPrefix,
+        startTime: Date.now()
+    };
+    return true;
+}
+
 function tryWalkOrFallback(pos, preferredDir) {
+    gameState.navTarget = null;
     const validDirs = getValidDirections(pos);
     if (validDirs.length === 0) return false;
     let dir = preferredDir;
@@ -69,20 +126,14 @@ function tryFurnitureAction(pos, actionNames) {
             const dx = targetPos.x - pos.x, dy = targetPos.y - pos.y;
             const dist = Math.sqrt(dx * dx + dy * dy);
             if (dist <= 48) {
+                gameState.navTarget = null;
                 actionManager.startAction(a);
                 memorySystem.addShortTermEvent({ description: `在${furn.name}旁${actionNames[a] || a}`, location: gameState.character.zone, importance: 2 });
                 return true;
             }
-            const stepX = dx > 32 ? 32 : dx < -32 ? -32 : 0;
-            const stepY = dy > 32 ? 32 : dy < -32 ? -32 : 0;
-            const stepTarget = snapToGridCenter(pos.x + stepX, pos.y + stepY);
-            const dir = stepY < 0 ? 'up' : stepY > 0 ? 'down' : stepX < 0 ? 'left' : 'right';
-            if (!sceneManager.canMove(pos.x, pos.y, dir)) { if (!tryWalkOrFallback(pos, null)) return false; return true; }
-            gameState.character.targetX = stepTarget.x;
-            gameState.character.targetY = stepTarget.y;
-            actionManager.startAction('walk', { start: pos, end: { x: stepTarget.x, y: stepTarget.y } });
-            gameState.character.thought = `去${furn.name}那边...`;
-            return true;
+            const thought = `去${furn.name}那边${actionNames[a] || ''}`;
+            gameState.character.thought = thought;
+            return navigateToward(pos, targetPos.x, targetPos.y, a, thought);
         }
     }
     return false;
@@ -128,15 +179,14 @@ function trySpatialMemoryAction(pos, thought) {
         if (known.length === 0) return false;
         const best = known[0];
         const dx = best.worldX - pos.x, dy = best.worldY - pos.y, dist = Math.sqrt(dx * dx + dy * dy);
-        gameState.character.thought = `我记得${best.name}在${best.zone}！`;
-        if (dist <= 48) { actionManager.startAction(intent.action); return true; }
-        const stepX = dx > 32 ? 32 : dx < -32 ? -32 : 0, stepY = dy > 32 ? 32 : dy < -32 ? -32 : 0;
-        const stepTarget = snapToGridCenter(pos.x + stepX, pos.y + stepY);
-        const dir = stepY < 0 ? 'up' : stepY > 0 ? 'down' : stepX < 0 ? 'left' : 'right';
-        if (!sceneManager.canMove(pos.x, pos.y, dir)) { if (!tryWalkOrFallback(pos, null)) return false; return true; }
-        gameState.character.targetX = stepTarget.x; gameState.character.targetY = stepTarget.y;
-        actionManager.startAction('walk', { start: pos, end: { x: stepTarget.x, y: stepTarget.y } });
-        return true;
+        if (dist <= 48) {
+            gameState.navTarget = null;
+            actionManager.startAction(intent.action);
+            return true;
+        }
+        const actionLabel = actionNames[intent.action] || intent.action;
+        gameState.character.thought = `去${best.zone}${actionLabel}`;
+        return navigateToward(pos, best.worldX, best.worldY, intent.action, `去${best.zone}`);
     }
     return false;
 }
@@ -153,13 +203,8 @@ function exploreUnknownRoom() {
     const midRow = Math.floor((zoneInfo.rowRange[0] + zoneInfo.rowRange[1]) / 2);
     const worldPos = sceneManager.gridToWorld(midCol, midRow);
     const pos = { x: gameState.character.x, y: gameState.character.y };
-    const dx = worldPos.x - pos.x, dy = worldPos.y - pos.y;
-    const stepX = dx > 32 ? 32 : dx < -32 ? -32 : 0, stepY = dy > 32 ? 32 : dy < -32 ? -32 : 0;
-    const dir = stepY < 0 ? 'up' : stepY > 0 ? 'down' : stepX < 0 ? 'left' : 'right';
-    if (!sceneManager.canMove(pos.x, pos.y, dir)) return tryWalkOrFallback(pos, null);
-    gameState.character.thought = `${targetZone}还没去过呢！`;
-    actionManager.startAction('walk', { start: pos, end: { x: snapToGridCenter(pos.x + stepX, pos.y + stepY) } });
-    return true;
+    gameState.character.thought = `去看看${targetZone}！`;
+    return navigateToward(pos, worldPos.x, worldPos.y, null, `探索${targetZone}`);
 }
 
 function discoverSurroundings(pos, zone) {
@@ -264,6 +309,8 @@ async function sendMessage() {
         nearbyNPC.thought = reply.thought;
         nearbyNPC.setAction(reply.action);
         activeDialogBubbles.push({ x: nearbyNPC.x, y: nearbyNPC.y, text: reply.reply, isDialog: true, timer: 3.0 });
+        const playerId = personalityManager.getPersonality().name;
+        relationshipSystem.recordInteraction(playerId, nearbyNPC.id, msg, reply.tone || 'friendly');
     } else {
         const context = {
             hour: Math.floor(gameState.clock.hour),
@@ -303,6 +350,12 @@ function buildEnvironmentProvider() {
 function handleDecision(decision) {
     if (!decision) return;
     if (gameState.isSleeping || gameState.isWorking) return;
+
+    if (gameState.navTarget) {
+        const currentAction = actionManager.getCurrentAction();
+        if (currentAction && currentAction.name === 'walk') return;
+    }
+
     if (decision.error || decision.fromLocal) { executeLocalBehavior(); return; }
     const thought = decision.thought || gameState.character.thought;
     if (thought) gameState.character.thought = thought;
@@ -314,6 +367,11 @@ function handleDecision(decision) {
 }
 
 function executeLocalBehavior() {
+    if (gameState.navTarget) {
+        const currentAction = actionManager.getCurrentAction();
+        if (currentAction && currentAction.name === 'walk') return;
+    }
+
     const pos = { x: gameState.character.x, y: gameState.character.y };
     if (trySpatialMemoryAction(pos, gameState.character.thought)) return;
     if (tryIntentAction(pos, gameState.character.thought)) return;
@@ -371,7 +429,14 @@ function checkForcedSchedule() {
 function processNPCInteractions(deltaTime) {
     const interaction = npcManager.dequeueInteraction();
     if (interaction) {
-        const dialogs = generateDialogBetweenNPCs(interaction.from, interaction.to);
+        const dialogs = generateDialogBetweenNPCs(interaction.from, interaction.to, relationshipSystem);
+        const tone = dialogs[0].tone || dialogs[1].tone || 'neutral';
+
+        relationshipSystem.recordInteraction(
+            interaction.from.id, interaction.to.id,
+            dialogs[0].text, tone
+        );
+
         activeDialogBubbles.push({
             x: interaction.from.x, y: interaction.from.y,
             text: formatDialogBubble(dialogs[0].text),
@@ -422,7 +487,14 @@ function updateGameState(deltaTime) {
             gameState.character.y = actionResult.position.y;
             gameState.character.targetX = actionResult.position.x;
             gameState.character.targetY = actionResult.position.y;
-            if (actionResult.done) gameState.character.zone = sceneManager.getZone(actionResult.position.x, actionResult.position.y);
+            if (actionResult.done) {
+                gameState.character.zone = sceneManager.getZone(actionResult.position.x, actionResult.position.y);
+                if (gameState.navTarget) {
+                    const pos = { x: gameState.character.x, y: gameState.character.y };
+                    const nt = gameState.navTarget;
+                    navigateToward(pos, nt.targetX, nt.targetY, nt.action, nt.thoughtPrefix);
+                }
+            }
         }
         if (actionResult.direction && actionManager.getCurrentAction()?.name === 'look_around') gameState.character.direction = actionResult.direction;
     }
@@ -458,16 +530,63 @@ function updateStatusBar() {
     const npcs = npcManager ? npcManager.getAllNPCs() : [];
     const npcListEl = document.getElementById('npc-list');
     if (npcListEl) {
+        const playerName = personalityManager ? personalityManager.getPersonality().name : '玩家';
         npcListEl.innerHTML = npcs.map(n => {
             const actionLabel = actionNames[n.action] || n.action || '空闲中';
+            const rel = relationshipSystem ? relationshipSystem.getRelation(playerName, n.id) : {};
+            let relIcon = '';
+            if (rel.status === 'lover' || rel.status === 'close_friend') relIcon = ' ❤️';
+            else if (rel.status === 'friend') relIcon = ' ⭐';
+            else if (rel.affinity > 10) relIcon = ' 👍';
             return `<div class="npc-item">
                 <span class="npc-dot" style="background:${n.skin}"></span>
-                <span class="npc-name">${n.name}</span>
+                <span class="npc-name">${n.name}${relIcon}</span>
                 <span class="npc-zone">${n.zone || '走廊'}</span>
                 <span class="npc-action">${actionLabel}</span>
             </div>`;
         }).join('');
+
+        const bestFriends = relationshipSystem ? getTopRelationships() : [];
+        if (bestFriends.length > 0) {
+            const frag = document.createDocumentFragment();
+            const sep = document.createElement('div');
+            sep.className = 'npc-separator';
+            sep.textContent = '💬 室友关系';
+            frag.appendChild(sep);
+            for (const [aName, bName, status] of bestFriends) {
+                const div = document.createElement('div');
+                div.className = 'npc-item npc-relation';
+                div.innerHTML = `<span>${aName}</span><span>↔</span><span>${bName}</span><span>${status}</span>`;
+                frag.appendChild(div);
+            }
+            npcListEl.appendChild(frag);
+        }
     }
+}
+
+function getTopRelationships() {
+    const npcs = npcManager.getAllNPCs();
+    const results = [];
+    for (let i = 0; i < npcs.length; i++) {
+        for (let j = i + 1; j < npcs.length; j++) {
+            const rel = relationshipSystem.getRelation(npcs[i].id, npcs[j].id);
+            if (rel.affinity > 15 || rel.status === 'friend' || rel.status === 'close_friend' || rel.status === 'lover') {
+                results.push([npcs[i].name, npcs[j].name, relationshipSystem.getStatusLabel(npcs[i].id, npcs[j].id)]);
+            }
+        }
+    }
+    results.sort((a, b) => {
+        const aRel = relationshipSystem.getRelation(
+            npcs.find(n => n.name === a[0])?.id || '',
+            npcs.find(n => n.name === a[1])?.id || ''
+        );
+        const bRel = relationshipSystem.getRelation(
+            npcs.find(n => n.name === b[0])?.id || '',
+            npcs.find(n => n.name === b[1])?.id || ''
+        );
+        return bRel.affinity - aRel.affinity;
+    });
+    return results.slice(0, 3);
 }
 
 function drawMiniMap() {
@@ -582,6 +701,9 @@ function setupInputEvents() {
             addChatMessage('ai', `${npc.name}：${reply.reply}`);
             activeDialogBubbles.push({ x: npc.x, y: npc.y, text: reply.reply, isDialog: true, timer: 3.0 });
             npc.setAction(reply.action);
+
+            const playerId = personalityManager.getPersonality().name;
+            relationshipSystem.recordInteraction(playerId, npc.id, '打招呼', reply.tone || 'friendly');
             return;
         }
 
@@ -622,6 +744,7 @@ async function init() {
     personalityManager = new PersonalityManager();
     memorySystem = new MemorySystem();
     npcManager = new NPCManager();
+    relationshipSystem = new RelationshipSystem();
 
     for (const sp of NPC_SPAWNS) npcManager.addNPC(sp.x, sp.y);
 

@@ -392,18 +392,77 @@ html, body {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
-.map-icon {
-    font-size: 16px;
-}
-
+.map-icon { font-size: 16px; }
 .map-title {
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
     color: var(--color-brown-dark);
 }
+
+.npc-panel {
+    margin-top: 3px;
+    background: linear-gradient(180deg, rgba(255, 248, 231, 0.93) 0%, rgba(245, 230, 211, 0.93) 100%);
+    border-radius: var(--radius-lg);
+    padding: 8px 10px;
+    box-shadow: var(--shadow-medium), 0 0 0 2px rgba(166, 124, 82, 0.2);
+    pointer-events: auto;
+    backdrop-filter: blur(8px);
+    font-size: 11px;
+}
+
+.npc-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 4px;
+    border-radius: 6px;
+    transition: background var(--transition-fast);
+}
+
+.npc-item:hover { background: rgba(166, 124, 82, 0.08); }
+
+.npc-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.npc-name {
+    font-weight: 600;
+    color: var(--color-brown-dark);
+    min-width: 40px;
+}
+
+.npc-zone {
+    color: var(--color-brown);
+    font-size: 10px;
+    flex: 1;
+}
+
+.npc-action {
+    color: var(--color-blue);
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.npc-separator {
+    margin: 8px 0 4px;
+    padding: 2px 0;
+    border-top: 1px solid rgba(166, 124, 82, 0.2);
+    color: var(--color-brown);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.npc-relation {
+    font-size: 10px;
+    color: var(--color-brown);
+    justify-content: space-between;
+}
+.npc-relation span:nth-child(2) { margin: 0 4px; color: #999; }
 
 #miniMapCanvas {
     display: block;

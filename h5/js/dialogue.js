@@ -1,117 +1,190 @@
-const NPC_GREETINGS = [
-    ['嗨，今天天气真不错！', '是啊，适合出去走走~'],
-    ['你吃饭了吗？', '刚吃完，今天的菜不错！'],
-    ['最近在看什么书？', '一本很有意思的小说~'],
-    ['今天工作怎么样？', '挺顺利的，你呢？'],
-    ['周末有什么计划？', '想去看场电影！'],
-    ['这公寓住着真舒服', '确实，室友们也很好'],
-    ['你看到我的杯子了吗？', '好像在厨房的桌上'],
-    ['今晚一起做饭吗？', '好啊，我正想学新菜呢'],
-    ['你知道WiFi密码是多少吗？', '贴在冰箱上了~'],
-    ['刚运动完回来', '真自律！向你学习'],
-    ['这个沙发真软', '是啊，躺着就不想起来了'],
-    ['阳台的花开了', '真的吗？我去看看！'],
-    ['新买了些零食', '分我一点呗~'],
-    ['好困啊，昨晚熬夜了', '要注意身体啊'],
-    ['这周的卫生谁打扫？', '该我了，马上就去'],
-    ['厨房飘来香味了', '小红又在做好吃的了'],
-    ['最近有什么好看的剧吗？', '推荐一部悬疑片，超好看！'],
-    ['我学会了个新菜', '真的吗？教教我！'],
-    ['外面下雨了吗？', '好像没有，今天晴天'],
-    ['帮我把衣服收了', '好的，马上帮你'],
-];
+const GREETINGS = {
+    'friendly': [
+        ['嘿！今天气色不错啊~', '哈哈谢谢，你也是！'],
+        ['吃饭了吗？', '刚吃完，你做的？闻着好香！'],
+        ['哇你今天好精神！', '昨晚睡得特别好~'],
+    ],
+    'neutral': [
+        ['嗨，早啊', '早~'],
+        ['今天怎么样？', '还行，你呢？'],
+        ['你好呀', '你好！'],
+    ],
+    'affectionate': [
+        ['今天特别想你~', '我也是！好巧遇到了'],
+        ['你今天穿得真好看', '被夸得不好意思了'],
+        ['要不要一起吃晚饭？', '当然啦！我正好想做新菜'],
+    ],
+    'cold': [
+        ['嗯', '...'],
+        ['好', ''],
+        ['没什么事我先走了', '哦'],
+    ],
+};
 
-const TOPICS_BY_ZONE = {
-    '客厅': ['电视节目', '电影', '游戏', '天气', '日常'],
-    '厨房': ['美食', '烹饪', '食谱', '零食', '饮料'],
-    '卧室': ['睡眠', '梦想', '书籍', '音乐', '心事'],
-    '办公区': ['工作', '技术', '学习', '项目', '邮件'],
-    '阳台': ['植物', '天气', '风景', '运动', '茶'],
-    '走廊': ['问路', '问候', '天气', '日常', '八卦'],
+const TOPIC_DIALOGS = {
+    '美食': [
+        ['今天的菜真香', '是啊，厨艺越来越好了', '厨艺', 2],
+        ['你会做红烧肉吗？', '当然会！晚上做给你尝尝', '厨艺', 3],
+        ['好饿啊该做饭了', '我帮你一起做吧', '厨艺', 2],
+        ['冰箱里还有食材吗？', '刚买了好多，想吃什么？', '关心', 2],
+    ],
+    '电视': [
+        ['昨晚的剧太好看了', '别剧透啊我还没看！', '娱乐', 2],
+        ['有什么好电影推荐？', '最近悬疑片《迷雾》超赞', '娱乐', 2],
+        ['遥控器去哪里了？', '好像在沙发垫子下面', '日常', 1],
+    ],
+    '电影': [
+        ['最近有部新片上映，一起去看？', '好啊好啊！周末约！', '娱乐', 3],
+        ['你喜欢什么类型的电影？', '悬疑和爱情片都喜欢', '兴趣', 2],
+    ],
+    '技术': [
+        ['这个bug修了我一上午', '让我帮你看看？', '帮助', 3],
+        ['Python还是JavaScript好？', '各有千秋，看你想做什么', '技术', 2],
+        ['你编程好厉害啊', '没有啦，只是喜欢捣鼓', '谦虚', 2],
+    ],
+    '植物': [
+        ['你的花养得真好', '每天早上浇水就行了', '园艺', 2],
+        ['阳台的花开了，快来！', '真的吗？我马上去看！', '惊喜', 3],
+    ],
+    '天气': [
+        ['今天阳光真好', '去阳台喝茶吧！', '日常', 2],
+        ['好像要下雨了', '把窗户关上了已经', '关心', 2],
+    ],
+    '运动': [
+        ['要不要一起跑步？', '好！正好想活动活动', '运动', 3],
+        ['你今天锻炼了吗？', '刚做完瑜伽，好舒服', '运动', 2],
+    ],
+    '心事': [
+        ['最近压力有点大...', '可以跟我说说哦', '关心', 3],
+        ['我最近在学新东西好难', '加油！我相信你可以的', '鼓励', 3],
+        ['昨晚做了个奇怪的梦', '梦到什么了？说来听听', '好奇', 2],
+    ],
+    '工作': [
+        ['今天效率好高', '太棒了！奖励自己一下', '鼓励', 2],
+        ['项目终于上线了', '恭喜恭喜！值得庆祝', '庆祝', 3],
+    ],
+    '八卦': [
+        ['你听说了吗？隔壁的事', '什么事？快说快说！', '八卦', 2],
+        ['好像有新室友要搬来了', '真的吗？男生女生？', '好奇', 2],
+    ],
+    '音乐': [
+        ['你听歌吗？', '当然！推荐一首给你', '音乐', 2],
+        ['这首歌好好听', '是什么歌？我也听听', '音乐', 2],
+    ],
+    '爱情': [
+        ['你觉得公寓里谁最好看？', '这个嘛...不告诉你', '暧昧', 3],
+        ['你谈过恋爱吗？', '你怎么突然问这个！', '害羞', 2],
+        ['我觉得你人特别好', '谢谢你这么说...', '感动', 4],
+    ],
+    '梦想': [
+        ['你的梦想是什么？', '我想开一家自己的店', '深度', 3],
+        ['你觉得未来会怎样？', '只要努力一定会好', '积极', 3],
+    ],
+    '游戏': [
+        ['打游戏吗？', '好啊！来一局！', '游戏', 2],
+        ['你玩游戏好厉害', '都是练出来的啦', '谦虚', 1],
+    ],
 };
 
 const PLAYER_DIALOG_REPLIES = {
-    '你好': ['嗨！今天过得怎么样？', '你好呀~有什么事吗？', '哈喽！很高兴见到你'],
-    '你是谁': ['我是你的室友呀！', '我是这里的老住户了~', '你忘了吗？我们住一起的'],
-    '吃饭': ['刚吃过，你呢？', '还没呢，一起做饭？', '冰箱里还有剩菜'],
-    '帮忙': ['需要帮什么忙？', '说吧，我能帮你什么？', '没问题，尽管说！'],
-    '谢谢': ['不客气！', '应该的~', '举手之劳啦'],
-    '再见': ['拜拜~', '回头见！', '嗯，待会聊'],
-    '睡觉': ['晚安！', '早点休息吧', '做个好梦~'],
-    '工作': ['加油！今天也要努力', '工作别太拼哦', '有什么进展吗？'],
-    '运动': ['一起跑步？', '我刚运动完回来', '阳台有瑜伽垫'],
-    '爱好': ['我喜欢看书和做饭', '最近在学编程', '我超爱看电影'],
-    '心情': ['今天心情不错！', '有点累，但是还好', '心情随天气变化，哈哈'],
-    '天气': ['今天阳光很好', '好像要下雨了', '温度正合适'],
-    'default': ['嗯，有道理', '我想想...', '你说的对', '有意思', '哈哈，确实', '我也觉得', '哦？展开说说', '然后呢？'],
+    '你好': [
+        { reply: '嗨！今天过得怎么样？', tone: 'friendly', emote: 'wave' },
+        { reply: '你好呀~有什么事吗？', tone: 'friendly', emote: 'wave' },
+        { reply: '哈喽！很高兴见到你', tone: 'friendly', emote: 'wave' },
+    ],
+    '你是谁': [
+        { reply: '我叫{name}，住这里的~', tone: 'friendly', emote: 'think' },
+        { reply: '我是你的室友{name}呀！', tone: 'friendly', emote: 'wave' },
+    ],
+    '吃饭': [
+        { reply: '刚吃完，今天味道不错！', tone: 'friendly', emote: 'think' },
+        { reply: '还没呢，一起吃？', tone: 'friendly', emote: 'wave' },
+    ],
+    '谢谢': [
+        { reply: '不客气！举手之劳', tone: 'friendly', emote: 'wave' },
+        { reply: '应该的~互相帮助嘛', tone: 'friendly', emote: 'idle' },
+    ],
+    '再见': [
+        { reply: '拜拜~回头见！', tone: 'friendly', emote: 'wave' },
+        { reply: '嗯，待会聊', tone: 'neutral', emote: 'idle' },
+    ],
+    '晚安': [
+        { reply: '晚安！做个好梦~', tone: 'affectionate', emote: 'wave' },
+        { reply: '早点休息哦', tone: 'friendly', emote: 'idle' },
+    ],
+    '工作': [
+        { reply: '今天效率不错！', tone: 'friendly', emote: 'think' },
+        { reply: '加油！别太累', tone: 'friendly', emote: 'wave' },
+    ],
+    '心情': [
+        { reply: '今天心情特别好！', tone: 'friendly', emote: 'wave' },
+        { reply: '有点累但是还好~', tone: 'neutral', emote: 'idle' },
+    ],
+    '喜欢你': [
+        { reply: '啊...谢谢！你人真好', tone: 'affectionate', emote: 'idle' },
+        { reply: '我也觉得你很特别哦', tone: 'affectionate', emote: 'idle' },
+    ],
+    'default': [
+        { reply: '嗯，有道理', tone: 'neutral', emote: 'think' },
+        { reply: '哈哈确实', tone: 'friendly', emote: 'idle' },
+        { reply: '有意思，展开说说', tone: 'friendly', emote: 'think' },
+        { reply: '我也觉得', tone: 'neutral', emote: 'idle' },
+        { reply: '哦？', tone: 'neutral', emote: 'think' },
+    ],
 };
 
-export function generateDialogBetweenNPCs(npcA, npcB)
+export function generateDialogBetweenNPCs(npcA, npcB, relationshipSys)
 {
-    const zone = npcA.zone || npcB.zone || '客厅';
-    const topics = TOPICS_BY_ZONE[zone] || ['日常', '天气'];
+    const rel = relationshipSys.getRelation(npcA.id, npcB.id);
+    const tone = relationshipSys.getDialogueTone(npcA.id, npcB.id);
 
-    if (Math.random() < 0.3)
+    const greetRoll = Math.random();
+    if (greetRoll < 0.25)
     {
-        const g = NPC_GREETINGS[Math.floor(Math.random() * NPC_GREETINGS.length)];
+        const g = GREETINGS[tone] || GREETINGS.neutral;
+        const picked = g[Math.floor(Math.random() * g.length)];
+        const extra = rel.status === 'lover' ? ' 💕' : rel.status === 'close_friend' ? ' 🌟' : '';
         return [
-            { speaker: npcA.name, text: g[0], action: 'wave' },
-            { speaker: npcB.name, text: g[1], action: 'wave' },
+            {
+                speaker: npcA.name, text: picked[0] + extra,
+                action: 'wave', tone: tone, affinityChange: 2,
+            },
+            {
+                speaker: npcB.name, text: picked[1] + extra,
+                action: 'wave', tone: tone, affinityChange: 2,
+            },
         ];
     }
 
-    const topic = topics[Math.floor(Math.random() * topics.length)];
-    const topicDialogs = {
-        '美食': [
-            ['今天的菜真香', '是啊，厨艺越来越好了'],
-            ['你知道怎么做红烧肉吗？', '我知道，回头教你'],
-            ['好饿啊，什么时候开饭？', '马上就好，再等五分钟'],
-        ],
-        '电视节目': [
-            ['昨晚那个剧太好看了', '我还没看呢，别剧透'],
-            ['有什么推荐的纪录片吗？', '最近有个关于海洋的，很不错'],
-            ['遥控器在哪？', '在沙发垫子下面'],
-        ],
-        '电影': [
-            ['最近有部新片上映了', '周末一起去看？'],
-            ['你喜欢什么类型的电影？', '悬疑和喜剧都喜欢'],
-            ['上次看的那个结局太意外了', '对啊，没想到！'],
-        ],
-        '技术': [
-            ['这个bug好难修', '让我帮你看看'],
-            ['你在学什么新东西？', '最近在研究AI'],
-            ['Python还是JavaScript？', '都挺好，看你做什么'],
-        ],
-        '植物': [
-            ['这盆花长得好快啊', '我每天早上浇水'],
-            ['你知道怎么种香菜吗？', '很简单，买个种子就行'],
-            ['阳台上多了盆新花', '是我刚买的，好看吧'],
-        ],
-        '天气': [
-            ['今天天气真适合出门', '可惜要在家工作'],
-            ['是不是要变天了？', '看天气预报说明天有雨'],
-            ['太阳晒得真暖', '去阳台坐着喝杯茶'],
-        ],
-        '日常': [
-            ['今天有什么安排？', '宅家看电影，你呢？'],
-            ['快递到了吗？', '还没，说是下午'],
-            ['楼下便利店新开了', '真的吗？回头去看看'],
-        ],
-    };
+    const topicKeys = Object.keys(TOPIC_DIALOGS);
+    let topicKey = topicKeys[Math.floor(Math.random() * topicKeys.length)];
 
-    const dialogs = topicDialogs[topic] || [['今天过得怎么样？', '挺好的，感觉很充实'], ['有什么新鲜事吗？', '没什么特别的，一切正常']];
+    if (rel.status === 'lover' && Math.random() < 0.4)
+    {
+        topicKey = Math.random() < 0.5 ? '爱情' : Math.random() < 0.5 ? '心事' : '梦想';
+    }
+
+    const dialogs = TOPIC_DIALOGS[topicKey] || TOPIC_DIALOGS['日常'];
     const picked = dialogs[Math.floor(Math.random() * dialogs.length)];
 
+    const affinityChange = picked[3] || 1;
+
     return [
-        { speaker: npcA.name, text: picked[0], action: 'think' },
-        { speaker: npcB.name, text: picked[1], action: 'wave' },
+        {
+            speaker: npcA.name, text: picked[0],
+            action: 'think', tone: tone, affinityChange,
+        },
+        {
+            speaker: npcB.name, text: picked[1],
+            action: 'wave', tone: tone, affinityChange,
+        },
     ];
 }
 
 export function generatePlayerDialogReply(playerMessage, npc)
 {
     const msg = playerMessage.trim();
-    if (msg.length === 0) return { reply: '...', action: 'idle', thought: '？' };
+    if (msg.length === 0) return { reply: '...', action: 'idle', thought: '？', tone: 'neutral' };
 
     for (const [keyword, replies] of Object.entries(PLAYER_DIALOG_REPLIES))
     {
@@ -119,29 +192,51 @@ export function generatePlayerDialogReply(playerMessage, npc)
         if (msg.includes(keyword))
         {
             const r = replies[Math.floor(Math.random() * replies.length)];
-            return { reply: r, action: 'wave', thought: `在和玩家聊${keyword}` };
+            return {
+                reply: r.reply.replace('{name}', npc.name),
+                action: r.emote || 'wave',
+                thought: `在和玩家聊${keyword}`,
+                tone: r.tone || 'friendly',
+            };
         }
     }
 
     const defaults = PLAYER_DIALOG_REPLIES.default;
     const r = defaults[Math.floor(Math.random() * defaults.length)];
-    return { reply: r, action: 'think', thought: '玩家和我说话了' };
+    return {
+        reply: r.reply,
+        action: r.emote || 'think',
+        thought: '玩家和我说话了',
+        tone: r.tone || 'neutral',
+    };
 }
 
-export function generateNPCThoughtOnInteraction(npc, other)
+export function getNPCEmotionThought(npc, emotionType)
 {
-    const thoughts = [
-        `${other.name}看起来心情不错`,
-        `和${other.name}聊天很开心`,
-        `${other.name}真是个好人`,
-        `下次再找${other.name}聊聊`,
-    ];
-    return thoughts[Math.floor(Math.random() * thoughts.length)];
+    const thoughts = {
+        happy: ['今天真开心', '心情特别好', '生活真美好'],
+        excited: ['好期待啊', '激动！', '太棒了！'],
+        calm: ['今天很平静', '岁月静好', '舒服'],
+        lonely: ['有点想找人说说话', '好安静啊', '大家在做什么呢'],
+        tired: ['有点累了', '该休息一下', '精力不太够'],
+        curious: ['想学点新东西', '那是什么？', '有意思'],
+    };
+    const list = thoughts[emotionType] || thoughts.calm;
+    return list[Math.floor(Math.random() * list.length)];
+}
+
+export function getNPCEmotionFromAffinity(affinity)
+{
+    if (affinity >= 60) return 'lover_or_bestfriend';
+    if (affinity >= 30) return 'friend';
+    if (affinity >= 10) return 'like';
+    if (affinity <= -20) return 'dislike';
+    return 'neutral';
 }
 
 export function formatDialogBubble(text, maxLen)
 {
-    maxLen = maxLen || 30;
+    maxLen = maxLen || 25;
     if (text.length <= maxLen) return text;
-    return text.substring(0, maxLen - 3) + '...';
+    return text.substring(0, maxLen - 2) + '..';
 }
