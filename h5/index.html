@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🏠 AI 公寓生活模拟器</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div class="ui-overlay">
+            <div class="top-bar">
+                <div class="logo-section">
+                    <span class="logo-icon">🏠</span>
+                    <span class="logo-text">AI 公寓生活</span>
+                </div>
+                <div class="time-section">
+                    <div class="time-display">
+                        <span class="time-icon">🕐</span>
+                        <span id="current-time">08:00</span>
+                    </div>
+                    <div class="date-display">
+                        <span id="current-date">2024年1月1日</span>
+                        <span class="day-badge" id="day-badge">第 1 天</span>
+                    </div>
+                </div>
+                <div class="controls-section">
+                    <button class="icon-btn" id="chat-btn" title="对话 (Enter)">
+                        <span class="btn-icon">💬</span>
+                        <span class="btn-label">对话</span>
+                    </button>
+                    <button class="icon-btn" id="settings-btn" title="设置">
+                        <span class="btn-icon">⚙️</span>
+                        <span class="btn-label">设置</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="status-panel">
+                <div class="panel-header">
+                    <span class="panel-icon">🧠</span>
+                    <span class="panel-title">AI 状态</span>
+                </div>
+                
+                <div class="character-card">
+                    <div class="character-avatar">👤</div>
+                    <div class="character-info">
+                        <div class="character-name" id="character-name">小明</div>
+                        <div class="character-thought" id="character-thought">享受公寓生活中...</div>
+                    </div>
+                </div>
+
+                <div class="stats-section">
+                    <div class="stat-item">
+                        <div class="stat-header">
+                            <span class="stat-icon">😊</span>
+                            <span class="stat-label">愉悦度</span>
+                            <span class="stat-value" id="stat-pleasure">70%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill pleasure" id="stat-pleasure-bar" style="width: 70%"></div>
+                        </div>
+                    </div>
+
+                    <div class="stat-item">
+                        <div class="stat-header">
+                            <span class="stat-icon">⚡</span>
+                            <span class="stat-label">活力</span>
+                            <span class="stat-value" id="stat-energy">80%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill energy" id="stat-energy-bar" style="width: 80%"></div>
+                        </div>
+                    </div>
+
+                    <div class="stat-item">
+                        <div class="stat-header">
+                            <span class="stat-icon">✨</span>
+                            <span class="stat-label">探索欲</span>
+                            <span class="stat-value" id="stat-curiosity">80%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill curiosity" id="stat-curiosity-bar" style="width: 80%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="location-card">
+                    <div class="location-header">
+                        <span class="location-icon">📍</span>
+                        <span class="location-label">当前位置</span>
+                    </div>
+                    <div class="location-name" id="current-location">大厅</div>
+                </div>
+
+                <div class="action-card">
+                    <div class="action-header">
+                        <span class="action-icon">🎯</span>
+                        <span class="action-label">当前动作</span>
+                    </div>
+                    <div class="action-name" id="current-action">休息中</div>
+                </div>
+            </div>
+
+            <div class="mini-map">
+                <div class="map-header">
+                    <span class="map-icon">🗺️</span>
+                    <span class="map-title">公寓地图</span>
+                </div>
+                <canvas id="miniMapCanvas" width="180" height="120"></canvas>
+            </div>
+        </div>
+
+        <div class="chat-modal" id="chat-modal">
+            <div class="chat-overlay" id="chat-overlay"></div>
+            <div class="chat-window">
+                <div class="chat-header">
+                    <div class="chat-title">
+                        <span class="chat-icon">💬</span>
+                        <span>与 AI 对话</span>
+                    </div>
+                    <button class="chat-close" id="chat-close">✕</button>
+                </div>
+                <div class="chat-messages" id="chat-messages">
+                    <div class="system-message">
+                        <span class="msg-icon">👋</span>
+                        <span>欢迎来到 AI 公寓！你可以和我聊天，或者观看我探索这个公寓~</span>
+                    </div>
+                </div>
+                <div class="chat-input-wrapper">
+                    <input type="text" id="chat-input" placeholder="输入你想说的话..." autocomplete="off">
+                    <button class="send-btn" id="chat-send">
+                        <span>发送</span>
+                        <span class="send-icon">➤</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-modal" id="settings-modal">
+            <div class="settings-overlay" id="settings-overlay"></div>
+            <div class="settings-window">
+                <div class="settings-header">
+                    <div class="settings-title">
+                        <span class="settings-icon">⚙️</span>
+                        <span>游戏设置</span>
+                    </div>
+                    <button class="settings-close" id="settings-close">✕</button>
+                </div>
+                
+                <div class="settings-content">
+                    <div class="settings-section">
+                        <div class="section-title">🎮 游戏设置</div>
+                        
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-name">时间流速</div>
+                                <div class="setting-desc">调整游戏内时间的流逝速度</div>
+                            </div>
+                            <select id="setting-time-scale" class="setting-select">
+                                <option value="1">1x</option>
+                                <option value="5" selected>5x</option>
+                                <option value="10">10x</option>
+                                <option value="20">20x</option>
+                            </select>
+                        </div>
+
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-name">画面缩放</div>
+                                <div class="setting-desc">调整游戏画面的显示大小</div>
+                            </div>
+                            <select id="setting-zoom" class="setting-select">
+                                <option value="1">1x</option>
+                                <option value="2" selected>2x</option>
+                                <option value="3">3x</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="settings-section">
+                        <div class="section-title">🔑 API 密钥</div>
+                        <div class="setting-row" style="flex-direction: column; align-items: stretch; gap: 10px;">
+                            <div class="setting-info">
+                                <div class="setting-name">DeepSeek API Key</div>
+                                <div class="setting-desc" id="api-key-status">状态：未配置</div>
+                            </div>
+                            <div style="display: flex; gap: 8px;">
+                                <input type="password" id="setting-api-key" class="setting-input" placeholder="sk-..." autocomplete="off">
+                                <button id="setting-api-key-save" class="icon-btn" style="white-space: nowrap;">
+                                    <span class="btn-label">保存</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="setting-desc" style="margin-top: 6px; font-size: 11px; color: var(--color-brown);">
+                            去 <a href="https://platform.deepseek.com/api_keys" target="_blank" style="color: var(--color-blue);">platform.deepseek.com</a> 获取 Key
+                        </div>
+                    </div>
+
+                    <div class="settings-section">
+                        <div class="section-title">🧠 人格档案</div>
+                        <div class="personality-display">
+                            <pre id="personality-display">加载中...</pre>
+                        </div>
+                    </div>
+
+                    <div class="settings-section">
+                        <div class="section-title">⌨️ 快捷键</div>
+                        <div class="shortcut-list">
+                            <div class="shortcut-item">
+                                <span class="shortcut-key">Enter</span>
+                                <span class="shortcut-action">打开/关闭对话</span>
+                            </div>
+                            <div class="shortcut-item">
+                                <span class="shortcut-key">Esc</span>
+                                <span class="shortcut-action">关闭弹窗</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="toast-container" class="toast-container"></div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
