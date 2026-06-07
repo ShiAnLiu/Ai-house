@@ -41,38 +41,6 @@ const actionNames = {
     'water_plants': '浇花', 'look': '照镜子', 'wave': '挥手', 'chat': '聊天',
 };
 
-const THOUGHT_ACTION_MAP = {
-    '饿': { action: 'eat', fallback: ['cook', 'drink'] },
-    '渴': { action: 'drink', fallback: ['eat'] },
-    '困': { action: 'sleep', fallback: ['sit'] },
-    '累': { action: 'sit', fallback: ['sleep'] },
-    '脏': { action: 'shower', fallback: ['clean'] },
-    '做饭': { action: 'cook', fallback: ['eat'] },
-    '煮饭': { action: 'cook', fallback: ['eat'] },
-    '炒菜': { action: 'cook', fallback: ['eat'] },
-    '做菜': { action: 'cook', fallback: ['eat'] },
-    '电视': { action: 'watch_tv', fallback: ['sit'] },
-    '看书': { action: 'read', fallback: ['think'] },
-    '阅读': { action: 'read', fallback: ['think'] },
-    '运动': { action: 'exercise', fallback: ['walk'] },
-    '锻炼': { action: 'exercise', fallback: ['walk'] },
-    '工作': { action: 'use_computer', fallback: ['think'] },
-    '花': { action: 'water_plants', fallback: ['water_plants'] },
-    '浇花': { action: 'water_plants', fallback: ['water_plants'] },
-    '浇': { action: 'water_plants', fallback: ['water_plants'] },
-    '植物': { action: 'water_plants', fallback: ['water_plants'] },
-    '睡': { action: 'sleep', fallback: ['sit'] },
-    '吃': { action: 'eat', fallback: ['cook'] },
-    '喝': { action: 'drink', fallback: ['eat'] },
-    '洗澡': { action: 'shower', fallback: ['clean'] },
-    '淋浴': { action: 'shower', fallback: ['clean'] },
-    '电脑': { action: 'use_computer', fallback: ['think'] },
-    '编程': { action: 'use_computer', fallback: ['think'] },
-    '跑步': { action: 'exercise', fallback: ['walk'] },
-    '健身': { action: 'exercise', fallback: ['walk'] },
-    '打扫': { action: 'clean', fallback: ['clean'] },
-};
-
 const NPC_SPAWNS = [
     { x: -192, y: -128 }, { x: 160, y: -160 },
     { x: 256, y: 128 }, { x: -160, y: 96 },
@@ -141,22 +109,6 @@ function navigateToward(pos, targetWorldX, targetWorldY, actionOnArrive, thought
     return true;
 }
 
-function tryWalkOrFallback(pos, preferredDir) {
-    gameState.navTarget = null; gameState.currentTask = null;
-    const validDirs = getValidDirections(pos);
-    if (validDirs.length === 0) return false;
-    let dir = preferredDir;
-    if (!validDirs.includes(preferredDir)) dir = validDirs[Math.floor(Math.random() * validDirs.length)];
-    const delta = { up: [0, -32], down: [0, 32], left: [-32, 0], right: [32, 0] };
-    const d = delta[dir];
-    const target = snapToGridCenter(pos.x + d[0], pos.y + d[1]);
-    gameState.character.targetX = target.x; gameState.character.targetY = target.y;
-    gameState.character.direction = dir;
-    gameState.character.zone = sceneManager.getZone(target.x, target.y);
-    actionManager.startAction('walk', { start: pos, end: { x: target.x, y: target.y } });
-    return true;
-}
-
 function tryFurnitureAction(pos, actionNames) {
     const nearby = sceneManager.getNearbyFurniture(pos.x, pos.y, 9999);
     for (const furn of nearby) {
@@ -177,37 +129,6 @@ function tryFurnitureAction(pos, actionNames) {
             gameState.character.thought = null;
             return navigateToward(pos, targetPos.x, targetPos.y, a, null);
         }
-    }
-    return false;
-}
-
-function tryIntentAction(pos, thought) {
-    if (!thought) return false;
-    for (const [keyword, mapping] of Object.entries(THOUGHT_ACTION_MAP)) {
-        if (thought.includes(keyword)) {
-            const actions = [mapping.action, ...mapping.fallback];
-            if (tryFurnitureAction(pos, actions)) return true;
-        }
-    }
-    return false;
-}
-
-function trySpatialMemoryAction(pos, thought) {
-    if (!thought) return false;
-    for (const [keyword, mapping] of Object.entries(THOUGHT_ACTION_MAP)) {
-        if (!thought.includes(keyword)) continue;
-        const known = memorySystem.getKnownFurnitureForAction(mapping.action);
-        if (known.length === 0) return false;
-        const best = known[0];
-        const dx = best.worldX - pos.x, dy = best.worldY - pos.y, dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist <= 48) {
-            gameState.navTarget = null;
-            actionManager.startAction(mapping.action);
-            gameState.character.thought = null;
-            return true;
-        }
-        gameState.character.thought = null;
-        return navigateToward(pos, best.worldX, best.worldY, mapping.action, null);
     }
     return false;
 }
@@ -350,37 +271,65 @@ function handleDecision(decision) {
     }
     if (decision.error || decision.fromLocal) { executeLocalBehavior(); return; }
 
+    const actionName = decision.action || 'idle';
     const thought = decision.thought || '';
     const pos = { x: gameState.character.x, y: gameState.character.y };
 
-    if (thought) {
-        const match = matchThoughtToTask(thought);
-        if (match) {
-            gameState.currentTask = { thought: thought, action: match.action, phase: 'moving', startedAt: Date.now(), target: match.target };
-            gameState.character.thought = thought;
-            const known = memorySystem.getKnownFurnitureForAction(match.action);
-            if (known.length > 0) {
-                const best = known[0];
-                navigateToward(pos, best.worldX, best.worldY, match.action, null);
+    gameState.character.thought = thought;
+
+    if (actionName !== 'idle' && actionName !== 'walk' && actionName !== 'think' && actionName !== 'look_around') {
+        gameState.currentTask = { thought, action: actionName, phase: 'moving', startedAt: Date.now(), target: null };
+    }
+
+    const furnitureRequired = ['sit', 'read', 'sleep', 'cook', 'eat', 'drink', 'watch_tv', 'use_computer', 'shower', 'water_plants', 'look'];
+    if (furnitureRequired.includes(actionName)) {
+        const known = memorySystem.getKnownFurnitureForAction(actionName);
+        if (known.length > 0) {
+            const best = known[0];
+            const dx = best.worldX - pos.x, dy = best.worldY - pos.y, dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist <= 48) {
+                gameState.navTarget = null;
+                actionManager.startAction(actionName);
+                gameState.character.thought = null;
+                if (gameState.currentTask && gameState.currentTask.action === actionName) {
+                    gameState.currentTask.phase = 'executing';
+                    gameState.currentTask.startedAt = Date.now();
+                }
             } else {
-                tryFurnitureAction(pos, [match.action, ...match.fallback]);
+                navigateToward(pos, best.worldX, best.worldY, actionName, null);
             }
             return;
         }
+        if (tryFurnitureAction(pos, [actionName])) return;
+        gameState.character.thought = '没找到能做这件事的地方...';
+        actionManager.startAction('think');
+        return;
     }
 
-    if (trySpatialMemoryAction(pos, thought)) return;
-    if (tryIntentAction(pos, thought)) return;
-    if (decision.action && decision.action !== 'idle') executeAction(decision.action, decision.direction);
+    if (actionName === 'walk' && decision.direction) {
+        if (!tryWalkOrFallback(pos, decision.direction)) {
+            executeLocalBehavior();
+        }
+        return;
+    }
+
+    actionManager.startAction(actionName);
 }
 
-function matchThoughtToTask(thought) {
-    for (const [keyword, mapping] of Object.entries(THOUGHT_ACTION_MAP)) {
-        if (thought.includes(keyword)) {
-            return { action: mapping.action, fallback: mapping.fallback, target: null };
-        }
-    }
-    return null;
+function tryWalkOrFallback(pos, preferredDir) {
+    gameState.navTarget = null; gameState.currentTask = null;
+    const validDirs = getValidDirections(pos);
+    if (validDirs.length === 0) return false;
+    let dir = preferredDir;
+    if (!validDirs.includes(preferredDir)) dir = validDirs[Math.floor(Math.random() * validDirs.length)];
+    const delta = { up: [0, -32], down: [0, 32], left: [-32, 0], right: [32, 0] };
+    const d = delta[dir];
+    const target = snapToGridCenter(pos.x + d[0], pos.y + d[1]);
+    gameState.character.targetX = target.x; gameState.character.targetY = target.y;
+    gameState.character.direction = dir;
+    gameState.character.zone = sceneManager.getZone(target.x, target.y);
+    actionManager.startAction('walk', { start: pos, end: { x: target.x, y: target.y } });
+    return true;
 }
 
 function executeLocalBehavior() {
@@ -390,9 +339,6 @@ function executeLocalBehavior() {
         if (currentAction && currentAction.name === 'walk') return;
     }
     const pos = { x: gameState.character.x, y: gameState.character.y };
-    const thought = gameState.character.thought || '';
-    if (thought && trySpatialMemoryAction(pos, thought)) return;
-    if (thought && tryIntentAction(pos, thought)) return;
 
     const known = new Set(memorySystem.getExploredRooms());
     const unknown = ALL_ROOMS.filter(r => !known.has(r));
@@ -400,23 +346,9 @@ function executeLocalBehavior() {
 
     const furnitureActions = ['sit', 'read', 'eat', 'drink', 'watch_tv', 'use_computer', 'think', 'cook', 'exercise'];
     if (Math.random() < 0.35 && tryFurnitureAction(pos, furnitureActions)) return;
-    if (Math.random() < 0.5 && tryWalkOrFallback(pos, null)) return;
+    if (Math.random() < 0.5 && tryWalkOrFallback(pos, 'down')) return;
     const fallbackActions = ['look_around', 'think', 'idle'];
     actionManager.startAction(fallbackActions[Math.floor(Math.random() * fallbackActions.length)]);
-}
-
-function executeAction(actionName, direction) {
-    const pos = { x: gameState.character.x, y: gameState.character.y };
-    if (actionName === 'walk' && direction) { tryWalkOrFallback(pos, direction); return; }
-    const furnitureRequired = ['sit', 'read', 'sleep', 'cook', 'eat', 'drink', 'watch_tv', 'use_computer', 'shower', 'water_plants', 'look'];
-    if (furnitureRequired.includes(actionName)) {
-        if (tryFurnitureAction(pos, [actionName])) return;
-        gameState.character.thought = '没找到能做这件事的地方...';
-        actionManager.startAction('think');
-        return;
-    }
-    const anywhereActions = ['clean', 'exercise', 'think', 'look_around', 'idle', 'wave', 'chat'];
-    actionManager.startAction(actionName);
 }
 
 function checkForcedSchedule() {
@@ -565,13 +497,13 @@ function updateGameState(deltaTime) {
     gameState.character.hungerLevel = Math.min(1, gameState.character.hungerLevel + deltaTime * 0.003);
     if (gameState.character.hungerLevel > 0.7 && !gameState.currentTask && Math.random() < 0.003) {
         gameState.character.thought = '肚子好饿...';
-        const match = matchThoughtToTask('肚子好饿...');
-        if (match) {
-            gameState.currentTask = { thought: '肚子好饿...', action: match.action, phase: 'moving', startedAt: Date.now() };
-            const known = memorySystem.getKnownFurnitureForAction(match.action);
-            if (known.length > 0) {
-                navigateToward(pos, known[0].worldX, known[0].worldY, match.action, null);
-            }
+        gameState.currentTask = { thought: '肚子好饿...', action: 'cook', phase: 'moving', startedAt: Date.now() };
+        const knownCook = memorySystem.getKnownFurnitureForAction('cook');
+        const knownEat = memorySystem.getKnownFurnitureForAction('eat');
+        const known = knownCook.length > 0 ? knownCook : knownEat;
+        if (known.length > 0) {
+            navigateToward(pos, known[0].worldX, known[0].worldY, knownCook.length > 0 ? 'cook' : 'eat', null);
+        } else if (tryFurnitureAction(pos, ['cook', 'eat'])) {
         }
     }
 }

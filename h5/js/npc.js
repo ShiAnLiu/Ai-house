@@ -239,6 +239,7 @@ export class NPCManager
     {
         for (const npc of this.npcs)
         {
+            if (npc.isMoving) continue;
             if (npc.dialogCooldown > 0) continue;
 
             const decision = npc.getDecision(hour, sceneManager);
