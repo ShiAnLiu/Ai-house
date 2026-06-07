@@ -16,3 +16,9 @@ Thumbs.db
 # 构建产物
 dist/
 build/
+
+# 工具内部
+.trae/
+
+# Electron 下载缓存
+*.zip
