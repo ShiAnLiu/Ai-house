@@ -48,14 +48,29 @@ const THOUGHT_ACTION_MAP = {
     '累': { action: 'sit', fallback: ['sleep'] },
     '脏': { action: 'shower', fallback: ['clean'] },
     '做饭': { action: 'cook', fallback: ['eat'] },
+    '煮饭': { action: 'cook', fallback: ['eat'] },
+    '炒菜': { action: 'cook', fallback: ['eat'] },
+    '做菜': { action: 'cook', fallback: ['eat'] },
     '电视': { action: 'watch_tv', fallback: ['sit'] },
-    '书': { action: 'read', fallback: ['think'] },
+    '看书': { action: 'read', fallback: ['think'] },
+    '阅读': { action: 'read', fallback: ['think'] },
     '运动': { action: 'exercise', fallback: ['walk'] },
+    '锻炼': { action: 'exercise', fallback: ['walk'] },
     '工作': { action: 'use_computer', fallback: ['think'] },
-    '花': { action: 'water_plants', fallback: ['look'] },
+    '花': { action: 'water_plants', fallback: ['water_plants'] },
+    '浇花': { action: 'water_plants', fallback: ['water_plants'] },
+    '浇': { action: 'water_plants', fallback: ['water_plants'] },
+    '植物': { action: 'water_plants', fallback: ['water_plants'] },
     '睡': { action: 'sleep', fallback: ['sit'] },
     '吃': { action: 'eat', fallback: ['cook'] },
     '喝': { action: 'drink', fallback: ['eat'] },
+    '洗澡': { action: 'shower', fallback: ['clean'] },
+    '淋浴': { action: 'shower', fallback: ['clean'] },
+    '电脑': { action: 'use_computer', fallback: ['think'] },
+    '编程': { action: 'use_computer', fallback: ['think'] },
+    '跑步': { action: 'exercise', fallback: ['walk'] },
+    '健身': { action: 'exercise', fallback: ['walk'] },
+    '打扫': { action: 'clean', fallback: ['clean'] },
 };
 
 const NPC_SPAWNS = [
@@ -393,8 +408,14 @@ function executeLocalBehavior() {
 function executeAction(actionName, direction) {
     const pos = { x: gameState.character.x, y: gameState.character.y };
     if (actionName === 'walk' && direction) { tryWalkOrFallback(pos, direction); return; }
-    const furnitureActionList = ['sit', 'read', 'sleep', 'cook', 'eat', 'drink', 'watch_tv', 'use_computer', 'think', 'clean', 'shower', 'exercise', 'water_plants', 'look'];
-    if (furnitureActionList.includes(actionName)) { if (tryFurnitureAction(pos, [actionName])) return; }
+    const furnitureRequired = ['sit', 'read', 'sleep', 'cook', 'eat', 'drink', 'watch_tv', 'use_computer', 'shower', 'water_plants', 'look'];
+    if (furnitureRequired.includes(actionName)) {
+        if (tryFurnitureAction(pos, [actionName])) return;
+        gameState.character.thought = '没找到能做这件事的地方...';
+        actionManager.startAction('think');
+        return;
+    }
+    const anywhereActions = ['clean', 'exercise', 'think', 'look_around', 'idle', 'wave', 'chat'];
     actionManager.startAction(actionName);
 }
 
